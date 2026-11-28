@@ -75,9 +75,7 @@ endpoints:
 | `GET /api/server` | The Sendspin server found via mDNS (`_sendspin-server._tcp`). Browsers cannot use mDNS themselves, so the TV asks here and then connects directly to the advertised address. |
 | `GET /api/art?url=…` | Re-serves artwork from the app's own address so the UI may read its pixels for the colours (artwork hosts usually don't allow that cross-origin). Only http(s) URLs that return an image are passed through. |
 
-If `/api/server` is unavailable (e.g. `dist/` hosted by a plain web server), the UI tries
-`ws://<page host>:8927/sendspin`, which works when the UI is hosted on the Music Assistant machine.
-Artwork colours then fall back to the neutral palette.
+The UI needs this server: if `/api/server` is unavailable, it shows "No server found" and retries.
 
 ## Remote control
 
