@@ -1,11 +1,15 @@
 # VIDAA Sendspin
 
 A Sendspin player for VIDAA TVs, running in the TV's browser and built on
-[`sendspin/sendspin-js`](https://github.com/Sendspin/sendspin-js).
+[`sendspin/sendspin-js`](https://github.com/Sendspin/sendspin-js). A Music Assistant plugin serves
+it, so there is nothing else to run.
 
 The TV becomes a synchronized Music Assistant speaker with a full-screen Now Playing display. The
-Music Assistant server is discovered automatically, so there is nothing to configure — pair once and
-it plays.
+player connects to the Music Assistant that serves it, so there is nothing to configure — pair once
+and it plays.
+
+A standalone variant, a Docker container that finds Music Assistant via mDNS, is on the
+[`docker-based`](https://github.com/meiser79/vidaa-sendspin/tree/docker-based) branch.
 
 ## Features
 
@@ -20,38 +24,22 @@ it plays.
 - **Clean startup**: the screen stays dark until the first track is ready, then fades in
 - **Burn-in protection**: after 2 minutes paused without input the screen dims and slowly drifts;
   any key restores it
-- **Automatic server discovery** via mDNS, automatic reconnect and rediscovery if the server moves
+- **No configuration**: connects to the Sendspin server of the Music Assistant serving it, with
+  automatic reconnect
 - **Pairing required** before playback (unpaired access is disabled)
 - **Settings drawer** (gear icon, top right) for pairing, connection status and a debug log
 - Remote-control navigation (D-pad, OK, Back) and play/pause/stop media keys where available
 - Bundled Inter font, so the TV needs no internet access
 - App icon and web app manifest (installable on phones and computers)
 
-## Quick start (Docker)
+## Installation
 
-```bash
-docker compose up -d --build
-```
-
-Then open `http://YOUR-SERVER-IP:8080/` on the VIDAA TV and pair it (see [Pairing](#pairing)).
-
-The container must use **host networking** (already set in `docker-compose.yaml`): mDNS discovery
-relies on multicast, which does not cross Docker's bridge network. The port can be changed with the
-`PORT` environment variable (default `8080`).
-
-## Alternative: as a Music Assistant plugin
-
-Instead of the container, Music Assistant can serve the player itself. `provider/vidaa_sendspin/`
-is a plugin provider with the built UI checked in under `www/`. Copy it into Music Assistant's
-`providers/` folder, restart Music Assistant and add the **VIDAA Sendspin** plugin
-under Settings → Plugins.
+`provider/vidaa_sendspin/` is a Music Assistant plugin provider with the built UI checked in under
+`www/`. Copy it into Music Assistant's `providers/` folder, restart Music Assistant and add the
+**VIDAA Sendspin** plugin under Settings → Plugins. It requires the Sendspin provider.
 
 Then open the address shown in the plugin settings (`http://YOUR-MA-IP:8097/vidaa/`) on the VIDAA
 TV and pair it (see [Pairing](#pairing)).
-
-The plugin serves the UI on Music Assistant's plain-HTTP stream server (port `8097`) and answers
-`api/server` with this Music Assistant instance itself, so no mDNS discovery and no extra container
-are needed. It requires the Sendspin provider.
 
 ## Pairing
 
@@ -63,17 +51,7 @@ Clearing the TV browser's data removes the pairing; pair again the same way.
 
 ## Updating
 
-Rebuild and restart the container:
-
-```bash
-docker compose up -d --build
-```
-
-If changes don't show up, Docker may be reusing cached build steps:
-
-```bash
-docker compose build --no-cache && docker compose up -d
-```
+Copy the new `provider/vidaa_sendspin/` into Music Assistant and restart it.
 
 Every build gets a build ID, which is added to the script URL so the TV never combines a new page
 with an old cached script. The ID is shown at the top of the Settings debug log
@@ -81,17 +59,15 @@ with an old cached script. The ID is shown at the top of the Settings debug log
 
 ## How it works
 
-The container runs a small Node server (`server/index.mjs`) that serves the UI and provides two
-endpoints:
+The plugin serves the UI on Music Assistant's plain-HTTP stream server (port `8097`), which TV
+browsers reach without TLS, and provides two endpoints next to it:
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /api/server` | The Sendspin server found via mDNS (`_sendspin-server._tcp`). Browsers cannot use mDNS themselves, so the TV asks here and then connects directly to the advertised address. |
-| `GET /api/art?url=…` | Re-serves artwork from the app's own address so the UI may read its pixels for the colours (artwork hosts usually don't allow that cross-origin). Only http(s) URLs that return an image are passed through. |
+| `GET /vidaa/api/server` | The Sendspin server of this Music Assistant, with the name, port and path it announces over mDNS. The host is the address the TV used to open the page. |
+| `GET /vidaa/api/art?url=…` | Re-serves artwork from the page's own address so the UI may read its pixels for the colours (artwork hosts usually don't allow that cross-origin). Only http(s) URLs that return an image are passed through. |
 
-The Music Assistant plugin answers the same two endpoints (see
-[Alternative: as a Music Assistant plugin](#alternative-as-a-music-assistant-plugin)). The UI needs one
-of the two hosts: if `/api/server` is unavailable, it shows "No server found" and retries.
+If `api/server` is unavailable, the UI shows "No server found" and retries.
 
 ## Remote control
 
@@ -109,27 +85,26 @@ Focus moves by on-screen position. While Settings is open, focus stays inside th
 
 ## Development
 
-Requires Node.js 22 (as used in the Docker image).
+Requires Node.js 20.19 or newer.
 
 ```bash
 npm install
-npm run serve        # builds dist/ and starts the server on :8080
+npm run build        # builds the UI into provider/vidaa_sendspin/www/
 ```
 
-`npm run build` only builds `dist/` and copies it (without source maps) to
-`provider/vidaa_sendspin/www/`; `npm start` only starts the server. Commit `www/` after a build, since
-Music Assistant installs the plugin without running npm.
+Commit `www/` after a build, since Music Assistant installs the plugin without running npm.
 
 ```text
 .
-├── Dockerfile
-├── docker-compose.yaml
 ├── build.mjs        # bundles src/main.js, copies public/ and the Inter fonts, adds the build ID
 ├── package.json
-├── provider/        # Music Assistant plugin serving the built UI (www/ is checked in)
+├── provider/
+│   └── vidaa_sendspin/
+│       ├── __init__.py   # serves www/, api/server and api/art
+│       ├── manifest.json, strings.json, translations/
+│       └── www/          # built UI (checked in)
 ├── public/          # index.html, app icons, manifest
-├── server/          # static server, mDNS discovery and artwork proxy
-└── src/main.js      # UI logic, bundled to dist/sendspin.js
+└── src/main.js      # UI logic, bundled to www/sendspin.js
 ```
 
 ## VIDAA notes

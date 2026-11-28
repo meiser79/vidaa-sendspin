@@ -5,17 +5,21 @@ import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 // TV browsers never pair a fresh index.html with a cached sendspin.js.
 const buildId = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
 
-await rm('dist', { recursive: true, force: true });
-await mkdir('dist', { recursive: true });
+// Built straight into the Music Assistant plugin, which serves it itself. Checked
+// in, since Music Assistant installs the plugin without running npm.
+const out = 'provider/vidaa_sendspin/www';
+
+await rm(out, { recursive: true, force: true });
+await mkdir(out, { recursive: true });
 
 await esbuild.build({
   entryPoints: ['src/main.js'],
   bundle: true,
-  outfile: 'dist/sendspin.js',
+  outfile: `${out}/sendspin.js`,
   format: 'iife',
   target: ['es2017'],
   platform: 'browser',
-  sourcemap: true,
+  sourcemap: false,
   minify: false,
   define: {
     'process.env.NODE_ENV': '"production"',
@@ -23,24 +27,18 @@ await esbuild.build({
   }
 });
 
-await cp('public', 'dist', { recursive: true });
+await cp('public', out, { recursive: true });
 
 // Bundle the Inter font so the TV needs no internet access.
-await mkdir('dist/fonts', { recursive: true });
+await mkdir(`${out}/fonts`, { recursive: true });
 for (const weight of [400, 600, 700]) {
   for (const ext of ['woff2', 'woff']) {
     const file = `inter-latin-${weight}-normal.${ext}`;
-    await cp(`node_modules/@fontsource/inter/files/${file}`, `dist/fonts/${file}`);
+    await cp(`node_modules/@fontsource/inter/files/${file}`, `${out}/fonts/${file}`);
   }
 }
 
-const html = await readFile('dist/index.html', 'utf8');
-await writeFile('dist/index.html', html.replace('src="sendspin.js"', `src="sendspin.js?v=${buildId}"`));
+const html = await readFile(`${out}/index.html`, 'utf8');
+await writeFile(`${out}/index.html`, html.replace('src="sendspin.js"', `src="sendspin.js?v=${buildId}"`));
 
-// Mirror the build into the Music Assistant plugin, which serves it itself.
-// Checked in, since Music Assistant has no npm; source maps stay out of it.
-const providerWww = 'provider/vidaa_sendspin/www';
-await rm(providerWww, { recursive: true, force: true });
-await cp('dist', providerWww, { recursive: true, filter: (src) => !src.endsWith('.map') });
-
-console.log(`Built dist/ and ${providerWww}/ (build ${buildId})`);
+console.log(`Built ${out}/ (build ${buildId})`);

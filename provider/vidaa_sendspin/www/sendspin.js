@@ -30884,7 +30884,7 @@
     setTimeout(finishBoot, BOOT_TIMEOUT_MS);
     wake();
     requestAnimationFrame(() => setTvFocus($("playPause")));
-    log("VIDAA Sendspin UI ready, build 20261128181902");
+    log("VIDAA Sendspin UI ready, build 20261128190739");
     start();
   }
   document.addEventListener("DOMContentLoaded", initialize);
@@ -30902,4 +30902,3 @@
 @noble/ciphers/utils.js:
   (*! noble-ciphers - MIT License (c) 2023 Paul Miller (paulmillr.com) *)
 */
-//# sourceMappingURL=sendspin.js.map
