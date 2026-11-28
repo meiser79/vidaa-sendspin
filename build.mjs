@@ -37,4 +37,10 @@ for (const weight of [400, 600, 700]) {
 const html = await readFile('dist/index.html', 'utf8');
 await writeFile('dist/index.html', html.replace('src="sendspin.js"', `src="sendspin.js?v=${buildId}"`));
 
-console.log(`Built dist/ (build ${buildId})`);
+// Mirror the build into the Music Assistant plugin, which serves it itself.
+// Checked in, since Music Assistant has no npm; source maps stay out of it.
+const providerWww = 'provider/vidaa_sendspin/www';
+await rm(providerWww, { recursive: true, force: true });
+await cp('dist', providerWww, { recursive: true, filter: (src) => !src.endsWith('.map') });
+
+console.log(`Built dist/ and ${providerWww}/ (build ${buildId})`);

@@ -3,8 +3,6 @@ import { SendspinPlayer } from '@sendspin/sendspin-js';
 const $ = (id) => document.getElementById(id);
 
 const DISCOVERY_ENDPOINT = 'api/server';
-const DEFAULT_PORT = 8927;
-const DEFAULT_PATH = '/sendspin';
 const RETRY_DELAY_MS = 5000;
 const PAIRED_KEY = 'vidaa-sendspin-paired';
 const SEEK_STEP_MS = 10000;
@@ -444,33 +442,14 @@ async function discoverViaApi() {
   return data.server || null;
 }
 
-// Without the discovery service (e.g. plain static hosting) assume the UI is
-// served from the Music Assistant host itself and try its default port.
-function probeSameHost() {
-  const host = window.location.hostname;
-  if (!host) return Promise.resolve(null);
-  const url = `ws://${host}:${DEFAULT_PORT}${DEFAULT_PATH}`;
-  return new Promise((resolve) => {
-    let done = false;
-    const finish = (ok) => {
-      if (done) return;
-      done = true;
-      try { ws.close(); } catch (_) {}
-      resolve(ok ? { name: host, host, port: DEFAULT_PORT, path: DEFAULT_PATH, url } : null);
-    };
-    const ws = new WebSocket(url);
-    ws.onopen = () => finish(true);
-    ws.onerror = () => finish(false);
-    setTimeout(() => finish(false), 3000);
-  });
-}
-
 async function discover() {
   try {
     return await discoverViaApi();
   } catch (err) {
-    log('Discovery service unavailable (' + (err.message || err) + '), probing page host');
-    return probeSameHost();
+    // Both hosts (Node server, Music Assistant plugin) always answer it, so a
+    // failure is transient: start() retries.
+    log('Discovery service unavailable (' + (err.message || err) + ')');
+    return null;
   }
 }
 

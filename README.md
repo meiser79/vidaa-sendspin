@@ -39,6 +39,20 @@ The container must use **host networking** (already set in `docker-compose.yaml`
 relies on multicast, which does not cross Docker's bridge network. The port can be changed with the
 `PORT` environment variable (default `8080`).
 
+## Alternative: as a Music Assistant plugin
+
+Instead of the container, Music Assistant can serve the player itself. `provider/vidaa_sendspin/`
+is a plugin provider with the built UI checked in under `www/`. Copy it into Music Assistant's
+`providers/` folder, restart Music Assistant and add the **VIDAA Sendspin** plugin
+under Settings → Plugins.
+
+Then open the address shown in the plugin settings (`http://YOUR-MA-IP:8097/vidaa/`) on the VIDAA
+TV and pair it (see [Pairing](#pairing)).
+
+The plugin serves the UI on Music Assistant's plain-HTTP stream server (port `8097`) and answers
+`api/server` with this Music Assistant instance itself, so no mDNS discovery and no extra container
+are needed. It requires the Sendspin provider.
+
 ## Pairing
 
 Pairing is needed once per TV. Press the gear icon (top right), then start pairing for this player in
@@ -75,9 +89,9 @@ endpoints:
 | `GET /api/server` | The Sendspin server found via mDNS (`_sendspin-server._tcp`). Browsers cannot use mDNS themselves, so the TV asks here and then connects directly to the advertised address. |
 | `GET /api/art?url=…` | Re-serves artwork from the app's own address so the UI may read its pixels for the colours (artwork hosts usually don't allow that cross-origin). Only http(s) URLs that return an image are passed through. |
 
-If `/api/server` is unavailable (e.g. `dist/` hosted by a plain web server), the UI tries
-`ws://<page host>:8927/sendspin`, which works when the UI is hosted on the Music Assistant machine.
-Artwork colours then fall back to the neutral palette.
+The Music Assistant plugin answers the same two endpoints (see
+[Alternative: as a Music Assistant plugin](#alternative-as-a-music-assistant-plugin)). The UI needs one
+of the two hosts: if `/api/server` is unavailable, it shows "No server found" and retries.
 
 ## Remote control
 
@@ -102,7 +116,9 @@ npm install
 npm run serve        # builds dist/ and starts the server on :8080
 ```
 
-`npm run build` only builds `dist/`; `npm start` only starts the server.
+`npm run build` only builds `dist/` and copies it (without source maps) to
+`provider/vidaa_sendspin/www/`; `npm start` only starts the server. Commit `www/` after a build, since
+Music Assistant installs the plugin without running npm.
 
 ```text
 .
@@ -110,6 +126,7 @@ npm run serve        # builds dist/ and starts the server on :8080
 ├── docker-compose.yaml
 ├── build.mjs        # bundles src/main.js, copies public/ and the Inter fonts, adds the build ID
 ├── package.json
+├── provider/        # Music Assistant plugin serving the built UI (www/ is checked in)
 ├── public/          # index.html, app icons, manifest
 ├── server/          # static server, mDNS discovery and artwork proxy
 └── src/main.js      # UI logic, bundled to dist/sendspin.js
